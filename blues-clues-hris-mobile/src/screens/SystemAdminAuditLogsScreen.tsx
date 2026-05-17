@@ -273,9 +273,15 @@ export function SystemAdminAuditLogsScreen() {
                 <Text style={styles.resultCount}>
                   Showing {paginated.length} of {filtered.length} events
                 </Text>
-                {paginated.map((log) => (
-                  <AuditLogCard key={log.log_id} log={log} />
-                ))}
+                <View style={styles.tableCard}>
+                  {paginated.map((log, index) => (
+                    <AuditLogCard
+                      key={log.log_id}
+                      log={log}
+                      isLast={index === paginated.length - 1}
+                    />
+                  ))}
+                </View>
                 {hasMore && (
                   <Pressable style={styles.loadMoreBtn} onPress={() => setPage((p) => p + 1)}>
                     <Text style={styles.loadMoreText}>Load More</Text>
@@ -290,38 +296,62 @@ export function SystemAdminAuditLogsScreen() {
   );
 }
 
-function AuditLogCard({ log }: { readonly log: AuditLog }) {
-  const s = getActionStyle(log.action);
-  const shortId = log.log_id ? log.log_id.slice(0, 8).toUpperCase() : "—";
+function AuditLogCard({ log, isLast }: { readonly log: AuditLog; readonly isLast: boolean }) {
+  const shortPerformer = log.performed_by ? log.performed_by.slice(0, 8).toUpperCase() : "SYSTEM";
+  
+  const l = log.action.toLowerCase();
+  let category = "SYSTEM";
+  let bg = "#F1F5F9";
+  let text = "#475569";
+  let iconName = "activity";
+
+  if (l.includes("job")) {
+    category = "JOB";
+    bg = "#EFF6FF";
+    text = "#1D4ED8";
+    iconName = "briefcase";
+  } else if (l.includes("application")) {
+    category = "APPLICATION";
+    bg = "#FAF5FF";
+    text = "#7E22CE";
+    iconName = "file-text";
+  } else if (l.includes("user") || l.includes("invite") || l.includes("account")) {
+    category = "USER";
+    bg = "#ECFDF5";
+    text = "#047857";
+    iconName = "user";
+  } else if (l.includes("role")) {
+    category = "ROLE";
+    bg = "#FFFBEB";
+    text = "#B45309";
+    iconName = "shield";
+  }
+
   return (
-    <View style={styles.logCard}>
-      <View style={styles.logTop}>
-        <View style={[styles.actionBadge, { backgroundColor: s.bg, borderColor: s.border }]}>
-          <Text style={[styles.actionText, { color: s.text }]}>{log.action}</Text>
-        </View>
-        <Text style={styles.timeAgo}>{timeAgo(log.timestamp)}</Text>
+    <View style={[styles.logItem, { borderBottomWidth: isLast ? 0 : 1 }]}>
+      {/* Icon */}
+      <View style={[styles.iconContainer, { backgroundColor: bg }]}>
+        <Feather name={iconName as any} size={14} color={text} />
       </View>
 
-      <View style={styles.logMeta}>
-        {!!log.performed_by && (
-          <View style={styles.metaRow}>
-            <Feather name="user" size={12} color="#94A3B8" />
-            <Text style={styles.metaText}>By: {log.performed_by.slice(0, 8)}…</Text>
+      {/* Action details */}
+      <View style={styles.logCenter}>
+        <Text style={styles.actionText}>{log.action}</Text>
+        <View style={styles.badgeRow}>
+          <View style={[styles.categoryBadge, { backgroundColor: bg }]}>
+            <Text style={[styles.categoryText, { color: text }]}>{category}</Text>
           </View>
-        )}
-        {!!log.target_user_id && (
-          <View style={styles.metaRow}>
-            <Feather name="target" size={12} color="#94A3B8" />
-            <Text style={styles.metaText}>Target: {log.target_user_id.slice(0, 8)}…</Text>
+          <View style={styles.performerChip}>
+            <Text style={styles.performerText}>{shortPerformer}</Text>
           </View>
-        )}
-        <View style={styles.metaRow}>
-          <Feather name="hash" size={12} color="#94A3B8" />
-          <Text style={styles.metaText}>#{shortId}</Text>
         </View>
       </View>
 
-      <Text style={styles.timestamp}>{formatTimestamp(log.timestamp)}</Text>
+      {/* Time column */}
+      <View style={styles.logRight}>
+        <Text style={styles.relativeTime}>{timeAgo(log.timestamp)}</Text>
+        <Text style={styles.absoluteTime}>{formatTimestamp(log.timestamp)}</Text>
+      </View>
     </View>
   );
 }
@@ -454,40 +484,88 @@ const styles = StyleSheet.create({
   emptyTitle: { color: "#0F172A", fontSize: 16, fontWeight: "800" },
   emptyText: { color: "#64748B", fontSize: 13, textAlign: "center" },
 
-  // Log card
-  logCard: {
+  // Table card list
+  tableCard: {
     backgroundColor: "#FFFFFF",
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: "#E2E8F0",
-    borderRadius: 14,
-    padding: 12,
-    gap: 6,
+    overflow: "hidden",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
+    marginBottom: 8,
   },
-  logTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  actionBadge: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+  logItem: {
+    flexDirection: "row",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomColor: "#F1F5F9",
+    alignItems: "flex-start",
   },
-  actionText: { fontSize: 11, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.5 },
-  timeAgo: { color: "#94A3B8", fontSize: 11, fontWeight: "600" },
-
-  logMeta: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  metaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  metaText: { color: "#64748B", fontSize: 12, fontWeight: "600" },
-
-  details: {
+  iconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  logCenter: {
+    flex: 1,
+    marginRight: 8,
+  },
+  actionText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#0F172A",
+    lineHeight: 18,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 6,
+  },
+  categoryBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  categoryText: {
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  performerChip: {
+    backgroundColor: "#F1F5F9",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginLeft: 6,
+  },
+  performerText: {
+    fontSize: 9,
+    fontFamily: "monospace",
     color: "#475569",
-    fontSize: 12,
-    lineHeight: 17,
-    backgroundColor: "#F8FAFC",
-    borderRadius: 8,
-    padding: 8,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
+    fontWeight: "700",
   },
-  timestamp: { color: "#94A3B8", fontSize: 11, fontWeight: "600" },
+  logRight: {
+    alignItems: "flex-end",
+    minWidth: 80,
+  },
+  relativeTime: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#0F172A",
+  },
+  absoluteTime: {
+    fontSize: 9,
+    color: "#64748B",
+    marginTop: 2,
+    textAlign: "right",
+  },
 
   // Load more
   loadMoreBtn: {

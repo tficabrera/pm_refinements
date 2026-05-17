@@ -5,6 +5,7 @@ export const MENU_CONFIG: Record<UserRole, { name: string; label: string }[]> = 
     { name: "Dashboard", label: "Dashboard" },
     { name: "Timekeeping", label: "Timekeeping" },
     { name: "Recruitment", label: "Recruitment" },
+    { name: "Payroll", label: "Compensation" },
     { name: "Performance", label: "Performance" },
   ],
   manager: [
@@ -16,6 +17,7 @@ export const MENU_CONFIG: Record<UserRole, { name: string; label: string }[]> = 
   employee: [
     { name: "Dashboard", label: "Dashboard" },
     { name: "Timekeeping", label: "Timekeeping" },
+    { name: "Payroll", label: "Payslips" },
     { name: "Performance", label: "Performance" },
   ],
   applicant: [
@@ -27,15 +29,17 @@ export const MENU_CONFIG: Record<UserRole, { name: string; label: string }[]> = 
     { name: "Dashboard", label: "Dashboard" },
     { name: "Users", label: "Users" },
     { name: "AuditLogs", label: "Audit Logs" },
-    { name: "Billing", label: "Billing" },
+    { name: "Subscription", label: "Subscription" },
     { name: "Performance", label: "Performance Settings" },
+    { name: "GlobalSettings", label: "Global Settings" },
   ],
   admin: [
     { name: "Dashboard", label: "Dashboard" },
     { name: "Users", label: "Users" },
     { name: "AuditLogs", label: "Audit Logs" },
-    { name: "Billing", label: "Billing" },
+    { name: "Subscription", label: "Subscription" },
     { name: "Performance", label: "Performance Settings" },
+    { name: "GlobalSettings", label: "Global Settings" },
   ],
 };
 

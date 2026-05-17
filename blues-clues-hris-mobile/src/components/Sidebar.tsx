@@ -16,6 +16,7 @@ type Props = {
 
 export const Sidebar = ({ role, userName, email = "", activeScreen, navigation }: Props) => {
   const [showLogout, setShowLogout] = useState(false);
+  const [showRoleSwitch, setShowRoleSwitch] = useState(false);
   const initial = getInitial(userName);
 
   async function confirmLogout() {
@@ -39,11 +40,11 @@ export const Sidebar = ({ role, userName, email = "", activeScreen, navigation }
   };
 
   const SCREEN_MAP: Partial<Record<UserRole, Record<string, string>>> = {
-    system_admin: { Dashboard: "SystemAdminDashboard", Users: "SystemAdminUsers", Billing: "SystemAdminBilling", AuditLogs: "SystemAdminAuditLogs" },
-    admin:        { Dashboard: "SystemAdminDashboard", Users: "SystemAdminUsers", Billing: "SystemAdminBilling", AuditLogs: "SystemAdminAuditLogs" },
+    system_admin: { Dashboard: "SystemAdminDashboard", Users: "SystemAdminUsers", AuditLogs: "SystemAdminAuditLogs", Subscription: "SystemAdminBilling", GlobalSettings: "SystemAdminSettings" },
+    admin:        { Dashboard: "SystemAdminDashboard", Users: "SystemAdminUsers", AuditLogs: "SystemAdminAuditLogs", Subscription: "SystemAdminBilling", GlobalSettings: "SystemAdminSettings" },
     manager:      { Dashboard: "ManagerDashboard", Timekeeping: "ManagerTimekeeping", Team: "ManagerTeam", Performance: "ManagerPerformance" },
-    hr:           { Dashboard: "HROfficerDashboard", Timekeeping: "HROfficerTimekeeping", Recruitment: "HROfficerRecruitment" },
-    employee:     { Dashboard: "EmployeeDashboard", Timekeeping: "EmployeeTimekeeping", Performance: "EmployeePerformance" },
+    hr:           { Dashboard: "HROfficerDashboard", Timekeeping: "HROfficerTimekeeping", Recruitment: "HROfficerRecruitment", Payroll: "HROfficerPayroll", Performance: "HROfficerPerformance" },
+    employee:     { Dashboard: "EmployeeDashboard", Timekeeping: "EmployeeTimekeeping", Payroll: "EmployeePayroll", Performance: "EmployeePerformance" },
     applicant:    { Dashboard: "ApplicantDashboard", Jobs: "ApplicantJobs", Applications: "ApplicantApplications" },
   };
 
@@ -69,7 +70,7 @@ export const Sidebar = ({ role, userName, email = "", activeScreen, navigation }
         );
       case "Users":
         return <Feather name="users" size={17} color={color} />;
-      case "Billing":
+      case "Subscription":
         return <Ionicons name="card-outline" size={17} color={color} />;
       case "Timekeeping":
         return (
@@ -99,6 +100,10 @@ export const Sidebar = ({ role, userName, email = "", activeScreen, navigation }
         return <Ionicons name="person-outline" size={17} color={color} />;
       case "Performance":
         return <Ionicons name="bar-chart-outline" size={17} color={color} />;
+      case "Payroll":
+        return <Ionicons name="cash-outline" size={17} color={color} />;
+      case "GlobalSettings":
+        return <Ionicons name="settings-outline" size={17} color={color} />;
       default:
         return <Feather name="circle" size={16} color={color} />;
     }
@@ -159,7 +164,11 @@ export const Sidebar = ({ role, userName, email = "", activeScreen, navigation }
           </Pressable>
         </View>
 
-        <View style={styles.bottomProfile}>
+        <Pressable
+          style={styles.bottomProfile}
+          onPress={() => setShowRoleSwitch(true)}
+          disabled={role === "system_admin" || role === "admin"}
+        >
           <View style={styles.bottomProfileRow}>
             <View style={styles.bottomAvatar}>
               <Text style={styles.bottomAvatarText}>{initial}</Text>
@@ -174,7 +183,7 @@ export const Sidebar = ({ role, userName, email = "", activeScreen, navigation }
               </Text>
             </View>
           </View>
-        </View>
+        </Pressable>
       </View>
 
       <Modal transparent visible={showLogout} animationType="fade">
@@ -204,6 +213,53 @@ export const Sidebar = ({ role, userName, email = "", activeScreen, navigation }
 
               <Pressable style={styles.logoutBtn} onPress={confirmLogout}>
                 <Text style={styles.logoutBtnText}>Log Out</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal transparent visible={showRoleSwitch} animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={{ marginBottom: 14 }}>
+              <Text style={styles.modalTitle}>Switch Role</Text>
+              <Text style={{ fontSize: 13, color: "#6B7280", marginTop: 4 }}>Select the portal role you wish to switch to:</Text>
+            </View>
+            <View style={{ gap: 8 }}>
+              {Object.entries(ROLE_LABELS).map(([k, label]) => (
+                <Pressable
+                  key={k}
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    backgroundColor: k === role ? "#EFF6FF" : "#F3F4F6",
+                    borderWidth: 1,
+                    borderColor: k === role ? "#BFDBFE" : "#E5E7EB",
+                  }}
+                  onPress={() => {
+                    setShowRoleSwitch(false);
+                    const targetDashboard = SCREEN_MAP[k as UserRole]?.Dashboard;
+                    if (targetDashboard) {
+                      navigation.dispatch(
+                        CommonActions.reset({
+                          index: 0,
+                          routes: [{
+                            name: targetDashboard,
+                            params: { session: { ...session, role: k } }
+                          }],
+                        })
+                      );
+                    }
+                  }}
+                >
+                  <Text style={{ fontSize: 14, fontWeight: "700", color: k === role ? "#1D4ED8" : "#374151" }}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={{ marginTop: 16, flexDirection: "row", justifyContent: "flex-end" }}>
+              <Pressable style={styles.cancelBtn} onPress={() => setShowRoleSwitch(false)}>
+                <Text style={styles.cancelBtnText}>Cancel</Text>
               </Pressable>
             </View>
           </View>

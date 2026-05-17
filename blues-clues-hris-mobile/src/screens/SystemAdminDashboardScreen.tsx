@@ -190,9 +190,19 @@ export function SystemAdminDashboardScreen() {
                   style={({ pressed }) => [styles.quickActionCard, pressed && { opacity: 0.75 }]}
                   onPress={() => navigation.navigate("SystemAdminBilling", { session })}
                 >
-                  <Text style={styles.quickActionTitle}>Billing →</Text>
+                  <Text style={styles.quickActionTitle}>Subscription →</Text>
                   <Text style={styles.quickActionText}>
                     Review plan details, seat usage, and subscription status.
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [styles.quickActionCard, pressed && { opacity: 0.75 }]}
+                  onPress={() => navigation.navigate("SystemAdminSettings", { session })}
+                >
+                  <Text style={styles.quickActionTitle}>Global Settings →</Text>
+                  <Text style={styles.quickActionText}>
+                    Configure HRIS role permissions, lifecycle module access, and CRUD operations.
                   </Text>
                 </Pressable>
               </View>

@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
   ActivityIndicator,
   Alert,
+  Modal,
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
@@ -26,7 +27,7 @@ type UserItem = {
   employeeId: string;
   username: string;
   email: string;
-  role: string;
+  roles: string[];
   department: string;
   startDate: string;
   status: "Pending" | "Active" | "Locked" | "Inactive";
@@ -48,6 +49,20 @@ const STATUS_STYLES: Record<UserItem["status"], { bg: string; border: string; te
   Inactive: { bg: "#E5E7EB", border: "#D1D5DB", text: "#374151" },
 };
 
+const ROLE_BADGE_STYLES: Record<string, { bg: string; text: string; border: string }> = {
+  "system_admin": { bg: "#EEF2FF", text: "#4F46E5", border: "#C7D2FE" },
+  "system-admin": { bg: "#EEF2FF", text: "#4F46E5", border: "#C7D2FE" },
+  "system admin": { bg: "#EEF2FF", text: "#4F46E5", border: "#C7D2FE" },
+  "hr":           { bg: "#FFF1F2", text: "#E11D48", border: "#FECDD3" },
+  "hr officer":   { bg: "#FFF1F2", text: "#E11D48", border: "#FECDD3" },
+  "hr_officer":   { bg: "#FFF1F2", text: "#E11D48", border: "#FECDD3" },
+  "manager":      { bg: "#F0F9FF", text: "#0284C7", border: "#BAE6FD" },
+  "employee":     { bg: "#FFF7ED", text: "#EA580C", border: "#FFEDD5" },
+  "applicant":    { bg: "#F1F5F9", text: "#475569", border: "#E2E8F0" },
+};
+
+const AVAILABLE_ROLES = ["System Admin", "HR Officer", "Manager", "Employee", "Applicant"];
+
 export function SystemAdminUsersScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -58,7 +73,17 @@ export function SystemAdminUsersScreen() {
   const [search, setSearch] = useState("");
   const [allUsers, setAllUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState<string | null>(null); // userId being acted on
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+
+  // Form Modal States
+  const [showFormModal, setShowFormModal] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
+  const [formFirstName, setFormFirstName] = useState("");
+  const [formLastName, setFormLastName] = useState("");
+  const [formUsername, setFormUsername] = useState("");
+  const [formEmail, setFormEmail] = useState("");
+  const [formDepartment, setFormDepartment] = useState("");
+  const [formRoles, setFormRoles] = useState<string[]>([]);
 
   const fetchUsers = async () => {
     try {
@@ -73,7 +98,7 @@ export function SystemAdminUsersScreen() {
             employeeId: u.employee_id ?? u.username ?? "—",
             username: u.username ?? "—",
             email: u.email ?? "",
-            role: u.role_name ?? u.role ?? "—",
+            roles: u.role_name ? u.role_name.split(",").map((r: string) => r.trim()) : [u.role ?? "—"],
             department: u.department_name ?? u.department ?? "—",
             startDate: u.created_at
               ? new Date(u.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
@@ -100,11 +125,79 @@ export function SystemAdminUsersScreen() {
       (u) =>
         `${u.firstName} ${u.lastName}`.toLowerCase().includes(keyword) ||
         u.email.toLowerCase().includes(keyword) ||
-        u.role.toLowerCase().includes(keyword) ||
+        u.roles.some((r) => r.toLowerCase().includes(keyword)) ||
         u.department.toLowerCase().includes(keyword) ||
         u.employeeId.toLowerCase().includes(keyword),
     );
   }, [search, allUsers]);
+
+  const handleOpenAddModal = () => {
+    setSelectedUser(null);
+    setFormFirstName("");
+    setFormLastName("");
+    setFormUsername("");
+    setFormEmail("");
+    setFormDepartment("");
+    setFormRoles(["Employee"]);
+    setShowFormModal(true);
+  };
+
+  const handleOpenEditModal = (user: UserItem) => {
+    setSelectedUser(user);
+    setFormFirstName(user.firstName);
+    setFormLastName(user.lastName);
+    setFormUsername(user.username);
+    setFormEmail(user.email);
+    setFormDepartment(user.department === "—" ? "" : user.department);
+    setFormRoles(user.roles);
+    setShowFormModal(true);
+  };
+
+  const handleSaveUser = () => {
+    if (!formFirstName.trim() || !formLastName.trim() || !formEmail.trim() || !formUsername.trim()) {
+      Alert.alert("Validation Error", "Please fill in all required fields.");
+      return;
+    }
+    if (formRoles.length === 0) {
+      Alert.alert("Validation Error", "Please select at least one role.");
+      return;
+    }
+
+    if (selectedUser) {
+      setAllUsers((prev) =>
+        prev.map((u) =>
+          u.id === selectedUser.id
+            ? {
+                ...u,
+                firstName: formFirstName.trim(),
+                lastName: formLastName.trim(),
+                username: formUsername.trim(),
+                email: formEmail.trim(),
+                department: formDepartment.trim() || "—",
+                roles: formRoles,
+              }
+            : u,
+        ),
+      );
+      Alert.alert("Success", "User details updated successfully.");
+    } else {
+      const newUser: UserItem = {
+        id: String(Math.random()),
+        firstName: formFirstName.trim(),
+        lastName: formLastName.trim(),
+        employeeId: "EMP" + Math.floor(1000 + Math.random() * 9000),
+        username: formUsername.trim(),
+        email: formEmail.trim(),
+        roles: formRoles,
+        department: formDepartment.trim() || "—",
+        startDate: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+        status: "Active",
+      };
+      setAllUsers((prev) => [newUser, ...prev]);
+      Alert.alert("Success", "User created successfully.");
+    }
+    setShowFormModal(false);
+  };
 
   async function executeLockToggle(user: UserItem, isLocked: boolean) {
     setActionLoading(user.id);
@@ -224,7 +317,7 @@ export function SystemAdminUsersScreen() {
               <Text style={[styles.eyebrow, { color: "rgba(255,255,255,0.75)" }]}>System Admin</Text>
               <Text style={[styles.title, { color: "#FFFFFF" }]}>User Management</Text>
               <Text style={[styles.subtitle, { color: "rgba(255,255,255,0.78)" }]}>
-                Create accounts, assign HR module access, manage invite links, and control activation status.
+                Create accounts, assign multiple roles, manage invite links, and control activation status.
               </Text>
             </GradientHero>
 
@@ -232,12 +325,20 @@ export function SystemAdminUsersScreen() {
             <View style={styles.tableCard}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
                 <Text style={styles.sectionTitle}>Users</Text>
-                <Pressable
-                  style={{ backgroundColor: "#EFF6FF", borderWidth: 1, borderColor: "#BFDBFE", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}
-                  onPress={() => { setLoading(true); fetchUsers(); }}
-                >
-                  <Text style={{ color: "#1D4ED8", fontSize: 12, fontWeight: "700" }}>↻ Refresh</Text>
-                </Pressable>
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  <Pressable
+                    style={{ backgroundColor: "#2563EB", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginRight: 8 }}
+                    onPress={handleOpenAddModal}
+                  >
+                    <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "700" }}>+ Add User</Text>
+                  </Pressable>
+                  <Pressable
+                    style={{ backgroundColor: "#EFF6FF", borderWidth: 1, borderColor: "#BFDBFE", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}
+                    onPress={() => { setLoading(true); fetchUsers(); }}
+                  >
+                    <Text style={{ color: "#1D4ED8", fontSize: 12, fontWeight: "700" }}>↻ Refresh</Text>
+                  </Pressable>
+                </View>
               </View>
 
               <View style={styles.searchBox}>
@@ -279,14 +380,27 @@ export function SystemAdminUsersScreen() {
                         </View>
                         <View style={styles.userInfo}>
                           <Text style={styles.userName}>{user.firstName} {user.lastName}</Text>
-                          <Text style={styles.userMeta}>{user.role} · {user.department}</Text>
+                          <Text style={styles.userMeta}>Dept: {user.department}</Text>
                           <Text style={[styles.userMeta, { color: "#94A3B8" }]}>{user.email}</Text>
+                          
+                          {/* Multiple Role Badges */}
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6, marginBottom: 2 }}>
+                            {user.roles.map((r, idx) => {
+                              const norm = r.toLowerCase().trim();
+                              const style = ROLE_BADGE_STYLES[norm] ?? { bg: "#F3F4F6", text: "#374151", border: "#E5E7EB" };
+                              return (
+                                <View key={idx} style={{ backgroundColor: style.bg, borderColor: style.border, borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
+                                  <Text style={{ color: style.text, fontSize: 9, fontWeight: "700", textTransform: "uppercase" }}>{r}</Text>
+                                </View>
+                              );
+                            })}
+                          </View>
                         </View>
                         <View style={{ alignItems: "flex-end" }}>
                           <View style={{ backgroundColor: ss.bg, borderColor: ss.border, borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
                             <Text style={{ color: ss.text, fontSize: 11, fontWeight: "800" }}>{user.status}</Text>
                           </View>
-                          <Text style={{ color: "#94A3B8", fontSize: 10, marginTop: 4 }}>{user.startDate}</Text>
+                          <Text style={{ color: "#94A3B8", fontSize: 10, marginTop: 6 }}>{user.startDate}</Text>
                         </View>
                       </View>
 
@@ -294,6 +408,9 @@ export function SystemAdminUsersScreen() {
                         <ActivityIndicator color="#2563EB" style={{ marginTop: 8 }} />
                       ) : (
                         <View style={styles.userBottom}>
+                          <Pressable style={styles.smallButton} onPress={() => handleOpenEditModal(user)}>
+                            <Text style={styles.smallButtonText}>Edit</Text>
+                          </Pressable>
                           {(user.status === "Active" || user.status === "Locked") && (
                             <Pressable
                               style={[styles.smallButton, user.status === "Locked" && { backgroundColor: "#DCFCE7", borderColor: "#BBF7D0" }]}
@@ -331,6 +448,83 @@ export function SystemAdminUsersScreen() {
           </ScrollView>
         </View>
       </View>
+
+      {/* Add / Edit User Form Modal */}
+      <Modal visible={showFormModal} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.formCard}>
+            <View style={styles.formHeader}>
+              <Text style={styles.formTitle}>{selectedUser ? "Edit User Details" : "Provision New User"}</Text>
+              <Pressable onPress={() => setShowFormModal(false)} style={{ padding: 4 }}>
+                <Ionicons name="close" size={22} color="#475569" />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1, paddingVertical: 12 }}>
+              <Text style={styles.label}>First Name *</Text>
+              <TextInput value={formFirstName} onChangeText={setFormFirstName} placeholder="First Name" placeholderTextColor="#94A3B8" style={styles.input} />
+
+              <Text style={styles.label}>Last Name *</Text>
+              <TextInput value={formLastName} onChangeText={setFormLastName} placeholder="Last Name" placeholderTextColor="#94A3B8" style={styles.input} />
+
+              <Text style={styles.label}>Username *</Text>
+              <TextInput value={formUsername} onChangeText={setFormUsername} placeholder="Username" placeholderTextColor="#94A3B8" style={styles.input} />
+
+              <Text style={styles.label}>Email Address *</Text>
+              <TextInput value={formEmail} keyboardType="email-address" onChangeText={setFormEmail} placeholder="email@company.com" placeholderTextColor="#94A3B8" style={styles.input} />
+
+              <Text style={styles.label}>Department Name</Text>
+              <TextInput value={formDepartment} onChangeText={setFormDepartment} placeholder="e.g. Engineering" placeholderTextColor="#94A3B8" style={styles.input} />
+
+              <Text style={styles.label}>Role Assignments (Select Multiple) *</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4, marginBottom: 20 }}>
+                {AVAILABLE_ROLES.map((roleName) => {
+                  const isChecked = formRoles.includes(roleName);
+                  return (
+                    <Pressable
+                      key={roleName}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                        backgroundColor: isChecked ? "#EFF6FF" : "#F3F4F6",
+                        borderWidth: 1,
+                        borderColor: isChecked ? "#BFDBFE" : "#E5E7EB",
+                      }}
+                      onPress={() => {
+                        if (isChecked) {
+                          setFormRoles((prev) => prev.filter((r) => r !== roleName));
+                        } else {
+                          setFormRoles((prev) => [...prev, roleName]);
+                        }
+                      }}
+                    >
+                      <Ionicons
+                        name={isChecked ? "checkbox" : "square-outline"}
+                        size={16}
+                        color={isChecked ? "#1D4ED8" : "#64748B"}
+                        style={{ marginRight: 6 }}
+                      />
+                      <Text style={{ fontSize: 13, fontWeight: "600", color: isChecked ? "#1D4ED8" : "#475569" }}>{roleName}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+
+            <View style={styles.formFooter}>
+              <Pressable style={styles.cancelBtn} onPress={() => setShowFormModal(false)}>
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </Pressable>
+              <Pressable style={styles.saveBtn} onPress={handleSaveUser}>
+                <Text style={styles.saveBtnText}>Save User</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -377,4 +571,111 @@ const styles = StyleSheet.create({
     marginRight: 8, marginBottom: 6,
   },
   smallButtonText: { color: "#1D4ED8", fontSize: 12, fontWeight: "700" },
+
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.4)",
+    justifyContent: "flex-end",
+  },
+  formCard: {
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    height: "85%",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 20,
+  },
+  formHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E2E8F0",
+    paddingBottom: 12,
+    marginBottom: 8,
+  },
+  formTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#0F172A",
+  },
+  label: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#475569",
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginBottom: 6,
+    marginTop: 10,
+  },
+  input: {
+    height: 44,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    fontSize: 14,
+    color: "#0F172A",
+    backgroundColor: "#F8FAFC",
+    marginBottom: 6,
+  },
+  formFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderTopWidth: 1,
+    borderTopColor: "#E2E8F0",
+    paddingTop: 14,
+    marginTop: 8,
+  },
+  cancelBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#F1F5F9",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+  cancelBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#475569",
+  },
+  saveBtn: {
+    flex: 2,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#2563EB",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  saveBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  modalOverlaySwitch: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.35)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 20,
+  },
+  modalTitle: {
+    color: "#111827",
+    fontSize: 18,
+    fontWeight: "700",
+  },
 });
